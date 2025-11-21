@@ -1,0 +1,370 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { Camera, Type, Download, Image as ImageIcon, Layout, Move, Palette, CheckCircle } from 'lucide-react';
+
+// --- Component: Script Loader for html2canvas ---
+// We need this library to convert the DOM to an image for download.
+const useHtml2Canvas = () => {
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    const script = document.createElement('script');
+    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+    script.async = true;
+    script.onload = () => setLoaded(true);
+    document.body.appendChild(script);
+    return () => {
+      document.body.removeChild(script);
+    };
+  }, []);
+
+  return loaded;
+};
+
+export default function NewsCardCreator() {
+  const canvasRef = useRef(null);
+  const libLoaded = useHtml2Canvas();
+  const [isDownloading, setIsDownloading] = useState(false);
+
+  // --- State ---
+  const [textData, setTextData] = useState({
+    headline: "BREAKING NEWS UPDATE",
+    subtext: "Government announces new digital infrastructure plans for the upcoming year.",
+    footer: "CHENNAI | 5:30 PM",
+    tag: "BREAKING"
+  });
+
+  const [styleData, setStyleData] = useState({
+    template: 'sun-news', // 'sun-news', 'modern-blue', 'minimal-dark'
+    showOverlay: true,
+    fontSize: 'medium' // small, medium, large
+  });
+
+  const [images, setImages] = useState({
+    main: null, // URL of the uploaded news image
+    logo: null  // URL of the channel logo
+  });
+
+  const [imagePos, setImagePos] = useState({ x: 50, y: 50, scale: 1 });
+
+  // --- Handlers ---
+  const handleImageUpload = (e, type) => {
+    const file = e.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        setImages(prev => ({ ...prev, [type]: event.target.result }));
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleDownload = async () => {
+    if (!window.html2canvas) return;
+    setIsDownloading(true);
+    
+    try {
+      const canvas = await window.html2canvas(canvasRef.current, {
+        scale: 2, // Higher resolution
+        useCORS: true,
+        backgroundColor: null
+      });
+      
+      const link = document.createElement('a');
+      link.download = `news-card-${Date.now()}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    } catch (err) {
+      console.error("Download failed", err);
+      alert("Could not generate image. Please try again.");
+    } finally {
+      setIsDownloading(false);
+    }
+  };
+
+  // --- Templates ---
+  const templates = {
+    'sun-news': {
+      wrapper: "bg-white border-b-8 border-red-600",
+      tagBg: "bg-red-600",
+      tagText: "text-white font-extrabold tracking-widest animate-pulse",
+      headline: "text-red-700 font-black uppercase leading-tight",
+      subtext: "text-gray-900 font-bold leading-snug",
+      footerBg: "bg-yellow-400",
+      footerText: "text-red-800 font-bold uppercase",
+      gradient: "bg-gradient-to-t from-white via-white/90 to-transparent"
+    },
+    'modern-blue': {
+      wrapper: "bg-slate-900 border-b-8 border-blue-500",
+      tagBg: "bg-blue-600",
+      tagText: "text-white font-bold tracking-wider",
+      headline: "text-white font-bold leading-tight",
+      subtext: "text-blue-100 font-medium leading-snug",
+      footerBg: "bg-slate-800",
+      footerText: "text-blue-400 font-semibold",
+      gradient: "bg-gradient-to-t from-slate-900 via-slate-900/90 to-transparent"
+    }
+  };
+
+  const currentTheme = templates[styleData.template];
+
+  return (
+    <div className="min-h-screen bg-gray-50 text-gray-800 font-sans p-4 md:p-8">
+      
+      {/* Header */}
+      <header className="max-w-6xl mx-auto mb-8 flex justify-between items-center">
+        <div>
+          <h1 className="text-3xl font-black text-gray-900 tracking-tight">
+            <span className="text-red-600">NEWS</span>MAKER PRO
+          </h1>
+          <p className="text-gray-500 text-sm">Professional Digital News Card Generator</p>
+        </div>
+        <button 
+          onClick={handleDownload}
+          disabled={!libLoaded || isDownloading}
+          className={`flex items-center gap-2 px-6 py-3 rounded-lg font-bold shadow-lg transition-all ${
+            !libLoaded ? 'bg-gray-300 cursor-not-allowed' :
+            isDownloading ? 'bg-red-400' : 'bg-red-600 hover:bg-red-700 text-white'
+          }`}
+        >
+          {isDownloading ? 'Generating...' : <><Download size={20} /> Download Card</>}
+        </button>
+      </header>
+
+      <main className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8">
+        
+        {/* --- EDITOR CONTROLS (Left Side) --- */}
+        <div className="lg:col-span-5 space-y-6">
+          
+          {/* 1. Content Section */}
+          <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+            <h2 className="flex items-center gap-2 font-bold text-gray-700 mb-4">
+              <Type size={18} /> Content Details
+            </h2>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 mb-1 uppercase">Tag / Category</label>
+                <input 
+                  type="text" 
+                  value={textData.tag}
+                  onChange={(e) => setTextData({...textData, tag: e.target.value})}
+                  className="w-full p-2 border rounded focus:ring-2 focus:ring-red-500 outline-none font-bold text-red-600"
+                  placeholder="BREAKING NEWS"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 mb-1 uppercase">Headline</label>
+                <textarea 
+                  value={textData.headline}
+                  onChange={(e) => setTextData({...textData, headline: e.target.value})}
+                  className="w-full p-2 border rounded focus:ring-2 focus:ring-red-500 outline-none font-bold text-lg"
+                  rows="2"
+                  placeholder="Enter main headline..."
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 mb-1 uppercase">Body Text</label>
+                <textarea 
+                  value={textData.subtext}
+                  onChange={(e) => setTextData({...textData, subtext: e.target.value})}
+                  className="w-full p-2 border rounded focus:ring-2 focus:ring-red-500 outline-none"
+                  rows="3"
+                  placeholder="Enter details..."
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-500 mb-1 uppercase">Footer / Location</label>
+                  <input 
+                    type="text" 
+                    value={textData.footer}
+                    onChange={(e) => setTextData({...textData, footer: e.target.value})}
+                    className="w-full p-2 border rounded focus:ring-2 focus:ring-red-500 outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 2. Style & Images */}
+          <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+            <h2 className="flex items-center gap-2 font-bold text-gray-700 mb-4">
+              <ImageIcon size={18} /> Media & Style
+            </h2>
+            
+            {/* Template Selector */}
+            <div className="flex gap-2 mb-6">
+              {['sun-news', 'modern-blue'].map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setStyleData({...styleData, template: t})}
+                  className={`flex-1 py-2 text-sm font-bold rounded border-2 transition-all ${
+                    styleData.template === t 
+                    ? 'border-red-500 bg-red-50 text-red-700' 
+                    : 'border-gray-200 text-gray-500 hover:border-gray-300'
+                  }`}
+                >
+                  {t === 'sun-news' ? 'Classic Red' : 'Modern Blue'}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 mb-6">
+               {/* Main Image Upload */}
+              <div className="relative group">
+                <input 
+                  type="file" 
+                  accept="image/*"
+                  onChange={(e) => handleImageUpload(e, 'main')}
+                  className="hidden" 
+                  id="main-img-upload"
+                />
+                <label htmlFor="main-img-upload" className="cursor-pointer block">
+                  <div className="h-24 bg-gray-100 rounded-lg border-2 border-dashed border-gray-300 flex flex-col items-center justify-center group-hover:border-red-400 transition-colors">
+                    <Camera className="text-gray-400 mb-1" size={20} />
+                    <span className="text-xs text-gray-500 font-medium">Upload Photo</span>
+                  </div>
+                </label>
+              </div>
+
+              {/* Logo Upload */}
+              <div className="relative group">
+                <input 
+                  type="file" 
+                  accept="image/*"
+                  onChange={(e) => handleImageUpload(e, 'logo')}
+                  className="hidden" 
+                  id="logo-img-upload"
+                />
+                <label htmlFor="logo-img-upload" className="cursor-pointer block">
+                  <div className="h-24 bg-gray-100 rounded-lg border-2 border-dashed border-gray-300 flex flex-col items-center justify-center group-hover:border-red-400 transition-colors">
+                    <Layout className="text-gray-400 mb-1" size={20} />
+                    <span className="text-xs text-gray-500 font-medium">Upload Logo</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            {/* Image Adjustments */}
+            {images.main && (
+              <div className="space-y-3 bg-gray-50 p-3 rounded border border-gray-100">
+                <div className="flex items-center gap-2 mb-2">
+                  <Move size={14} className="text-gray-500"/>
+                  <span className="text-xs font-bold text-gray-500 uppercase">Image Adjustments</span>
+                </div>
+                
+                <div className="flex items-center gap-3">
+                  <span className="text-xs w-8">Zoom</span>
+                  <input 
+                    type="range" min="1" max="3" step="0.1"
+                    value={imagePos.scale}
+                    onChange={(e) => setImagePos({...imagePos, scale: parseFloat(e.target.value)})}
+                    className="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-red-600"
+                  />
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="text-xs w-8">Pan X</span>
+                  <input 
+                    type="range" min="0" max="100"
+                    value={imagePos.x}
+                    onChange={(e) => setImagePos({...imagePos, x: parseFloat(e.target.value)})}
+                    className="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-red-600"
+                  />
+                </div>
+                 <div className="flex items-center gap-3">
+                  <span className="text-xs w-8">Pan Y</span>
+                  <input 
+                    type="range" min="0" max="100"
+                    value={imagePos.y}
+                    onChange={(e) => setImagePos({...imagePos, y: parseFloat(e.target.value)})}
+                    className="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-red-600"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* --- LIVE PREVIEW (Right Side) --- */}
+        <div className="lg:col-span-7 flex flex-col items-center">
+          <div className="mb-4 flex items-center gap-2 text-gray-500 text-sm font-medium">
+            <Palette size={16} /> Live Preview Area
+          </div>
+          
+          {/* CANVAS CONTAINER */}
+          {/* Aspect Ratio 1:1 for Social Media or 4:5 */}
+          <div className="relative shadow-2xl rounded-lg overflow-hidden bg-gray-900 select-none" style={{ width: '100%', maxWidth: '500px', aspectRatio: '4/5' }}>
+            
+            <div ref={canvasRef} className={`w-full h-full relative flex flex-col ${currentTheme.wrapper}`}>
+              
+              {/* 1. Main Image Layer */}
+              <div className="absolute inset-0 bg-gray-800 overflow-hidden">
+                {images.main ? (
+                  <img 
+                    src={images.main} 
+                    alt="News"
+                    className="w-full h-full object-cover origin-center"
+                    style={{
+                      transform: `scale(${imagePos.scale}) translate(${imagePos.x - 50}%, ${imagePos.y - 50}%)`
+                    }}
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-gray-200 text-gray-400 flex-col">
+                    <ImageIcon size={48} className="mb-2 opacity-50"/>
+                    <span className="text-sm font-semibold">No Image Selected</span>
+                  </div>
+                )}
+              </div>
+
+              {/* 2. Logo Overlay (Top Right) */}
+              {images.logo && (
+                <div className="absolute top-4 right-4 z-20 w-16 h-16 bg-white rounded-full p-1 shadow-md">
+                  <img src={images.logo} className="w-full h-full object-contain rounded-full" alt="Logo" />
+                </div>
+              )}
+
+              {/* 3. Gradient Overlay */}
+              <div className={`absolute bottom-0 left-0 right-0 h-3/5 z-10 ${currentTheme.gradient}`}></div>
+
+              {/* 4. Text Content Layer (Bottom) */}
+              <div className="absolute bottom-0 left-0 w-full z-20 p-6 flex flex-col justify-end h-full">
+                
+                {/* Tag */}
+                <div className="mb-3">
+                  <span className={`${currentTheme.tagBg} ${currentTheme.tagText} text-xs px-3 py-1 rounded-sm shadow-sm inline-block`}>
+                    {textData.tag || "NEWS"}
+                  </span>
+                </div>
+
+                {/* Headline */}
+                <h1 className={`${currentTheme.headline} text-3xl mb-2 drop-shadow-sm leading-8`}>
+                  {textData.headline}
+                </h1>
+
+                {/* Divider */}
+                <div className={`w-16 h-1 mb-3 ${styleData.template === 'sun-news' ? 'bg-red-600' : 'bg-blue-500'}`}></div>
+
+                {/* Subtext */}
+                <p className={`${currentTheme.subtext} text-lg mb-4 drop-shadow-sm`}>
+                  {textData.subtext}
+                </p>
+
+                {/* Footer/Date */}
+                <div className={`${currentTheme.footerBg} px-4 py-2 -mx-6 -mb-6 mt-2 flex items-center gap-2`}>
+                   <div className={`w-2 h-2 rounded-full ${styleData.template === 'sun-news' ? 'bg-red-600 animate-pulse' : 'bg-blue-400'}`}></div>
+                   <span className={`${currentTheme.footerText} text-xs tracking-wide`}>{textData.footer}</span>
+                </div>
+
+              </div>
+
+            </div>
+          </div>
+
+          <p className="mt-6 text-center text-gray-400 text-xs max-w-sm">
+            Tip: Use high-quality images for the best result. The downloaded image will be higher resolution than the preview.
+          </p>
+
+        </div>
+      </main>
+    </div>
+  );
+}
